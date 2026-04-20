@@ -26,6 +26,8 @@ import {
   History,
   TrendingUp,
   BarChart3,
+  Map as MapIcon,
+  Download,
   X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -36,7 +38,6 @@ export default function Home() {
   const [analysis, setAnalysis] = useState<any>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState('scan');
   const [scrolled, setScrolled] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [showNotification, setShowNotification] = useState<string | null>(null);
@@ -746,10 +747,6 @@ response = httpx.post(url, files=files)<br/>
             </div>
           </div>
 
-          <div className="grid lg:grid-cols-2 gap-8">
-            </div>
-          </div>
-
           <div className="grid lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 p-10 rounded-[40px] bg-slate-900 border border-slate-800 space-y-8 relative overflow-hidden">
                <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/5 blur-[80px]" />
@@ -776,7 +773,7 @@ response = httpx.post(url, files=files)<br/>
                <div className="h-64 bg-slate-950 rounded-3xl border border-white/5 flex items-center justify-center relative group overflow-hidden">
                   <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]" />
                   <div className="relative flex flex-col items-center gap-4 animate-pulse">
-                     <Map size={64} className="text-blue-600 opacity-20" />
+                     <MapIcon size={64} className="text-blue-600 opacity-20" />
                      <p className="text-[10px] font-black text-slate-700 uppercase tracking-[0.4em]">Rendering Heatmap Clusters...</p>
                   </div>
                   <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-slate-900 to-transparent" />
@@ -985,13 +982,13 @@ response = httpx.post(url, files=files)<br/>
                       className="space-y-6"
                     >
                       <div className="flex flex-wrap gap-2 mb-6">
-                        {['All', 'Interest', 'Recovery', 'Privacy'].map(cat => (
+                        {['All', 'Interest', 'Recovery', 'Privacy', 'Other'].map(cat => (
                           <button 
                             key={cat} 
-                            onClick={() => setGuideFilter(cat)}
+                            onClick={() => { setGuideFilter(cat); triggerNotification(`Filtering by ${cat} guidelines...`); }}
                             className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase transition-all ${guideFilter === cat ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-800 text-slate-500 hover:bg-slate-700'}`}
                           >
-                            {cat}
+                            {cat === 'Other' ? 'Compliance' : cat}
                           </button>
                         ))}
                       </div>
@@ -1032,7 +1029,57 @@ response = httpx.post(url, files=files)<br/>
                           summary: lang === 'en' ? "Gallery and Contact list access is unauthorized and often a debt-trap." : "गैलरी और संपर्क सूची तक पहुंच अनधिकृत है और अक्सर कर्ज का जाल होती है।", 
                           link: "Digital Lending v2" 
                         }
-                      ].filter(i => (guideFilter === 'All' || i.category === guideFilter) && (i.title.toLowerCase().includes(searchQuery.toLowerCase()) || i.summary.toLowerCase().includes(searchQuery.toLowerCase()))).map((item, i) => (
+                      ].filter(item => {
+                        const matchesFilter = guideFilter === 'All' || item.category === guideFilter;
+                        const matchesSearch = !searchQuery || 
+                                              item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                              item.summary.toLowerCase().includes(searchQuery.toLowerCase());
+                        return matchesFilter && matchesSearch;
+                      }).length === 0 ? (
+                        <div className="py-20 text-center space-y-4">
+                           <HelpCircle size={48} className="mx-auto text-slate-800" />
+                           <div className="space-y-1">
+                             <p className="text-white font-black uppercase tracking-widest">No matching guidelines</p>
+                             <p className="text-xs text-slate-600 font-medium italic">Try searching for 'Interest', 'Recovery', or 'Data'</p>
+                           </div>
+                           <button onClick={() => { setSearchQuery(''); setGuideFilter('All'); }} className="text-xs font-black text-blue-500 underline">Clear all filters</button>
+                        </div>
+                      ) : [
+                        { 
+                          title: lang === 'en' ? "Interest Rate Ceiling" : "ब्याज दर की सीमा", 
+                          category: "Interest", 
+                          desc: lang === 'en' ? "MFI loans must not exceed the specified interest rate ceiling calculated by RBI." : "MFI ऋण RBI द्वारा गणना की गई निर्दिष्ट ब्याज दर सीमा से अधिक नहीं होना चाहिए।", 
+                          summary: lang === 'en' ? "Your interest rate is limited by law. Higher rates are illegal." : "आपकी ब्याज दर कानून द्वारा सीमित है। उच्च दरें अवैध हैं।", 
+                          link: "RBI/2021-22/174" 
+                        },
+                        { 
+                          title: lang === 'en' ? "Coercive Recovery Prohibition" : "जबरदस्ती वसूली निषेध", 
+                          category: "Recovery", 
+                          desc: lang === 'en' ? "No lender can engage in any abusive or recovery tactics outside 9 AM - 6 PM." : "कोई भी ऋणदाता सुबह 9 बजे से शाम 6 बजे के बाहर किसी भी अपमानजनक या वसूली रणनीति में शामिल नहीं हो सकता है।", 
+                          summary: lang === 'en' ? "Night-time visits are illegal. Abusive language is a punishable offense." : "रात के समय दौरा अवैध है। अपमानजनक भाषा एक दंडनीय अपराध है।", 
+                          link: "Sec 5.2 Fair Practice" 
+                        },
+                        { 
+                          title: lang === 'en' ? "Collateral-Free Nature" : "संपार्श्विक-मुक्त प्रकृति", 
+                          category: "Other", 
+                          desc: lang === 'en' ? "Microfinance loans are defined as being collateral-free by RBI." : "माइक्रोफाइनेंस ऋणों को RBI द्वारा संपार्श्विक-मुक्त के रूप में परिभाषित किया गया है।", 
+                          summary: lang === 'en' ? "No gold, documents, or cheques can be taken as security for these loans." : "इन ऋणों के लिए सुरक्षा के रूप में कोई सोना, दस्तावेज या चेक नहीं लिया जा सकता है।", 
+                          link: "Master Dir 2024" 
+                        },
+                        { 
+                          title: lang === 'en' ? "Data Privacy & Permissions" : "डेटा गोपनीयता और अनुमतियाँ", 
+                          category: "Privacy", 
+                          desc: lang === 'en' ? "Lenders must only access minimal needed data for credit assessment." : "ऋणदाताओं को केवल क्रेडिट मूल्यांकन के लिए न्यूनतम आवश्यक डेटा तक पहुंचना चाहिए।", 
+                          summary: lang === 'en' ? "Gallery and Contact list access is unauthorized and often a debt-trap." : "गैलरी और संपर्क सूची तक पहुंच अनधिकृत है और अक्सर कर्ज का जाल होती है।", 
+                          link: "Digital Lending v2" 
+                        }
+                      ].filter(item => {
+                        const matchesFilter = guideFilter === 'All' || item.category === guideFilter;
+                        const matchesSearch = !searchQuery || 
+                                              item.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                              item.summary.toLowerCase().includes(searchQuery.toLowerCase());
+                        return matchesFilter && matchesSearch;
+                      }).map((item, i) => (
                         <motion.div 
                           layout
                           key={item.title} 
